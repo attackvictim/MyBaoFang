@@ -29,16 +29,43 @@ Screenshots: see the `preview_*.png` files in `UV-5RM Custom Firmware`.
 
 ## Before you start: check your radio
 
-This firmware only fits one hardware version. Radios that look identical can have a different chip.
+There are two firmware images for incompatible RF-chip variants. Radios that look identical can need
+different images; the wrong one may boot normally but have broken transmit and receive. **Do not guess.**
 
-1. Turn the radio off, then hold **8** while turning it on.
-2. Read the text on the screen, then turn the radio off without pressing anything else.
+### If this custom firmware is already installed
 
-| Screen says | What to do |
+The factory firmware-version shortcut no longer applies. Read the RF chip directly:
+
+1. Turn the radio on normally and press **Menu** to open the app list.
+2. Open `SETTINGS`, then `SYSTEM`, and scroll to `CHIPID`.
+3. Choose the image from the table below.
+
+| `CHIPID` | Firmware image |
 |---|---|
-| `5RHNRFB-YP07` | This is the right hardware, so carry on with `UV-5RM_Custom_Firmware.BF` |
-| `5RHBK` | Carry on, but flash `UV-5RM_Custom_Firmware_BK4819.BF` instead. See [BK4819 radios](#bk4819-radios-5rhbk) |
-| Anything else, such as `...NRF` | **Don't flash it.** It may boot but not transmit or receive |
+| `0x4829` | `UV-5RM_Custom_Firmware.BF` |
+| `0x4819` | `UV-5RM_Custom_Firmware_BK4819.BF` |
+| Anything else | **Do not flash.** Open an issue and include the value shown |
+
+### If the factory firmware is still installed
+
+Some factory versions show a hardware identifier when you turn the radio on while holding **8**. This
+shortcut is not supported by every firmware version, so a blank or normal start-up screen does **not**
+identify the hardware.
+
+1. Turn the radio off, hold **8**, and turn it on.
+2. If an identification screen appears, read its first line and turn the radio off.
+
+| Factory screen says | Firmware image |
+|---|---|
+| `5RHNRFB-YP07` | `UV-5RM_Custom_Firmware.BF` |
+| `5RHBK` | `UV-5RM_Custom_Firmware_BK4819.BF`; see [BK4819 radios](#bk4819-radios-5rhbk) |
+| Anything else, no identification screen, or an ambiguous result | **Do not flash yet.** The hardware has not been identified |
+
+There is currently no universal key combination or pre-flash cable command that identifies every
+UV-5RM revision. If the factory check does not work, open an issue with the exact model printed under
+the battery, any version text the radio can display, and clear photos of its labels. Do not choose an
+image from the advertised model name or firmware version alone. The RF-chip ID mapping comes from the
+[UV-5RH hardware reverse-engineering notes](https://github.com/amoxu/Baofeng-UV-5RM-5RH-RE/issues/18).
 
 ## What you need
 
