@@ -83,7 +83,8 @@ class Cps:
 
 def do_logo(cps, path):
     img = open(path, "rb").read()
-    assert len(img) == LOGO_SIZE, len(img)
+    if len(img) != LOGO_SIZE:
+        raise SystemExit(f"logo must be exactly {LOGO_SIZE} bytes, got {len(img)}")
     for off in range(0, LOGO_SIZE, CHUNK):
         cps.send(WRITE_LOGO, off, img[off:off + CHUNK], ERASE_TIMEOUT if off == 0 else FRAME_TIMEOUT)
     back = bytearray()
@@ -97,21 +98,34 @@ def do_logo(cps, path):
 
 def do_app(cps, slot, path):
     data = open(path, "rb").read()
-    assert 0 <= slot < SLOT_COUNT and data[:4] == b"OVL1" and len(data) <= SLOT_SIZE, (slot, len(data))
+    if not 0 <= slot < SLOT_COUNT:
+        raise SystemExit(f"app slot {slot} is outside 0..{SLOT_COUNT - 1}")
+    if data[:4] != b"OVL1" or not 108 <= len(data) <= SLOT_SIZE:
+        raise SystemExit(f"{path}: not a valid-size OVL1 app package ({len(data)} bytes)")
     cps.send(APP_ERASE, slot, b"", ERASE_TIMEOUT)
     padded = data.ljust(-(-len(data) // CHUNK) * CHUNK, b"\xff")
     for off in range(0, len(padded), CHUNK):
         cps.send(APP_WRITE, off, padded[off:off + CHUNK])
-    print(f"slot {slot}: {path.rsplit('/', 1)[-1]} {len(data)} bytes written")
+    back = bytearray()
+    base = 0x14C000 + slot * SLOT_SIZE
+    for off in range(0, len(data), 64):
+        back += cps.send(READ_RAW, (base + off) // 64)[2]
+    if bytes(back[:len(data)]) != data:
+        raise SystemExit(f"slot {slot}: APP VERIFY FAILED")
+    print(f"slot {slot}: {path.rsplit('/', 1)[-1]} {len(data)} bytes written and verified")
 
 
 def main():
+    if len(sys.argv) < 4:
+        raise SystemExit("usage: cps_tool.py PORT logo FILE.rgb565 | app SLOT FILE.app [SLOT FILE.app ...]")
     port, what = sys.argv[1:3]
     cps = Cps(port)
     if what == "logo":
         do_logo(cps, sys.argv[3])
     elif what == "app":
         rest = sys.argv[3:]
+        if len(rest) == 0 or len(rest) % 2:
+            raise SystemExit("app mode needs SLOT FILE.app pairs")
         for slot, path in zip(rest[0::2], rest[1::2]):
             do_app(cps, int(slot), path)
     else:

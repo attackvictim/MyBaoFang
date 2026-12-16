@@ -19,6 +19,7 @@ use super::convert::{
 use super::{settings, App, ChVfoMode, Mode};
 use crate::device::keypad::KeyEvent;
 use crate::device::radio::{self, RawTone, SubAudio};
+use crate::drivers::norflash::SECTOR_SIZE;
 use crate::drivers::st7735::{St7735, HEIGHT, WIDTH};
 use crate::flash_map::addr;
 use crate::ui::{draw_list as draw_list_widget, Cache, ListSource};
@@ -217,9 +218,17 @@ fn load_segment(
     let bss_len = seg.bss_len as usize;
     let total = image_len.saturating_add(bss_len);
     if total > ARENA_MAX
-        || seg.offset as u32 + seg.image_len > addr::OVERLAY_SLOT_SIZE
+        || seg
+            .offset
+            .checked_add(seg.image_len)
+            .is_none_or(|end| end > addr::OVERLAY_SLOT_SIZE)
     {
         return Err(LoadError::TooBig);
+    }
+    // The entry has to be inside the code just loaded, or a damaged header
+    // sends the CPU off into whatever else the arena holds.
+    if seg.entry_off & !1 >= seg.image_len {
+        return Err(LoadError::BadSegment);
     }
 
     let arena_ptr = arena_ptr();
@@ -754,7 +763,7 @@ extern "C" fn api_fm_channels_save(buf: *const u8, len: u16) -> bool {
 
 #[inline(never)]
 extern "C" fn api_nor_read(addr: u32, buf: *mut u8, len: u32) -> bool {
-    if buf.is_null() {
+    if buf.is_null() || !app_storage_range(addr, len) {
         return false;
     }
     let slice = unsafe { core::slice::from_raw_parts_mut(buf, len as usize) };
@@ -762,9 +771,19 @@ extern "C" fn api_nor_read(addr: u32, buf: *mut u8, len: u32) -> bool {
     true
 }
 
+/// Apps may access only their data area, never executable app slots or
+/// firmware-owned data. The upper bound matters because the NOR ignores
+/// address bits above its capacity and would wrap them onto calibration.
+fn app_storage_range(addr: u32, len: u32) -> bool {
+    addr >= self::addr::OVERLAY_DATA_ADDR
+        && addr
+            .checked_add(len)
+            .is_some_and(|end| end <= self::addr::FLASH_SIZE)
+}
+
 #[inline(never)]
 extern "C" fn api_nor_write(addr: u32, buf: *const u8, len: u32) -> bool {
-    if buf.is_null() || addr < self::addr::OVERLAY_APP_ADDR {
+    if buf.is_null() || !app_storage_range(addr, len) {
         return false;
     }
     let slice = unsafe { core::slice::from_raw_parts(buf, len as usize) };
@@ -774,7 +793,8 @@ extern "C" fn api_nor_write(addr: u32, buf: *const u8, len: u32) -> bool {
 
 #[inline(never)]
 extern "C" fn api_nor_erase_sector(addr: u32) -> bool {
-    if addr < self::addr::OVERLAY_APP_ADDR {
+    // The chip erases the whole sector holding `addr`, so check that sector.
+    if !app_storage_range(addr & !(SECTOR_SIZE - 1), SECTOR_SIZE) {
         return false;
     }
     app_ref().storage_mut().norflash.erase_sector(addr);

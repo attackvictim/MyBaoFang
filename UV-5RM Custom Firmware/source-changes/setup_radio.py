@@ -16,16 +16,21 @@ LAYOUT = ["settings.app", "chanmgr.app", "searchqt.app", "spectrum.app",
 
 port, logo_path, raw_chunk, apps_dir = sys.argv[1:]
 raw_chunk = int(raw_chunk)
-assert len(LAYOUT) == SLOT_COUNT
+if len(LAYOUT) != SLOT_COUNT:
+    raise SystemExit(f"app layout has {len(LAYOUT)} entries but firmware expects {SLOT_COUNT}")
 apps = [open(os.path.join(apps_dir, name), "rb").read() for name in LAYOUT]
 logo = open(logo_path, "rb").read()
-assert len(logo) == LOGO_SIZE, len(logo)
-assert all(a[:4] == b"OVL1" and len(a) <= SLOT_SIZE for a in apps)
+if len(logo) != LOGO_SIZE:
+    raise SystemExit(f"logo must be exactly {LOGO_SIZE} bytes, got {len(logo)}")
+for name, app in zip(LAYOUT, apps):
+    if app[:4] != b"OVL1" or not 108 <= len(app) <= SLOT_SIZE:
+        raise SystemExit(f"{name}: not a valid-size OVL1 app package ({len(app)} bytes)")
 cps = Cps(port)
 
 
 def read_raw(addr, length):
-    assert addr % raw_chunk == 0
+    if raw_chunk <= 0 or addr % raw_chunk:
+        raise SystemExit(f"raw chunk {raw_chunk} does not divide address {addr:#x}")
     out = bytearray()
     for i in range(-(-length // raw_chunk)):
         out += cps.send(READ_RAW, addr // raw_chunk + i)[2]

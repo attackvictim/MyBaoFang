@@ -67,11 +67,15 @@ pub mod addr {
     }
 
     /// Everything past the slots is app-private data. Apps reach it through
-    /// `nor_read`/`nor_write`/`nor_erase_sector`, which refuse anything below
-    /// `OVERLAY_APP_ADDR`, so firmware data can never be clobbered from an
-    /// app. Firmware does not interpret this region.
+    /// `nor_read`/`nor_write`/`nor_erase_sector`, which accept only this region
+    /// and reject anything reaching past `FLASH_SIZE`. Firmware does not
+    /// interpret this region.
     pub const OVERLAY_DATA_ADDR: u32 =
         OVERLAY_APP_ADDR + OVERLAY_SLOT_SIZE * OVERLAY_SLOT_COUNT as u32;
+
+    /// The 16 Mbit SPI NOR. It ignores address bits above this, so an address
+    /// past the end wraps round to the start, where calibration lives.
+    pub const FLASH_SIZE: u32 = 0x20_0000;
 }
 
 pub const FIRST_BOOT_MAGIC: [u8; 4] = *b"AURA";

@@ -1,6 +1,9 @@
 # UV5-RM-MOD
 This repo contains new firmware for Baofeng UV5-RM radios adding new apps including texting. CAUTION: CHIRP will no longer work so use the included apps to program channels and categories
 
+Security assumptions, implemented hardening and accepted residual risks are
+documented in [SECURITY.md](SECURITY.md).
+
 Custom firmware and add-on apps for the Baofeng UV-5RM, built on the open-source
 [bf-5rh-firmware-open](https://github.com/sophiel-meow/bf-5rh-firmware-open). The main addition
 is `TEXT`: short text messages between two radios, with delivery confirmation and no phone,
@@ -68,13 +71,13 @@ py source-changes\bootloader_probe.py COM3
 the cable. The long number is a checksum, and the tool refuses a file that doesn't match it.
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 4340f205430f0741
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware.BF COM3 93ecb2d3be84a843
 ```
 
 On a `5RHBK` radio, flash the BK4819 build instead:
 
 ```
-py source-changes\flash_bf.py UV-5RM_Custom_Firmware_BK4819.BF COM3 05efa908ffa23816
+py source-changes\flash_bf.py UV-5RM_Custom_Firmware_BK4819.BF COM3 f1156713079c3326
 ```
 
 **4. Install the logo and apps.** Wait for the radio to restart to its main screen. This reads
@@ -178,8 +181,11 @@ cargo build --release --manifest-path firmware-source/Cargo.toml --config firmwa
 py source-changes/elf2bin.py C:/t/fw/thumbv7em-none-eabi/release/bf5rh-fw fw.bin
 ```
 
-For a `5RHBK` radio, build with `--features bk4819` and wrap the image as a `.BF`. Without the option, the
-build stays byte for byte identical to `UV-5RM_Custom_Firmware.BF` (checked with Rust 1.99.1).
+For a `5RHBK` radio, build with `--features bk4819` and wrap the image as a `.BF`.
+
+Both provided `.BF` files include the security hardening documented in [SECURITY.md](SECURITY.md).
+Add-on apps can access only their dedicated data region, cannot wrap an address past the end of the
+flash chip onto factory calibration, and cannot load an entry point outside the app's own code.
 `wrap_bf.py` checks its encryption against at least five factory `.BF` files first. Download them from
 the `factory_firmware` folder of [amoxu/Baofeng-UV-5RM-5RH-RE](https://github.com/amoxu/Baofeng-UV-5RM-5RH-RE),
 keeping one subfolder per model:

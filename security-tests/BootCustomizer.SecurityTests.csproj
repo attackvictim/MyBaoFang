@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../boot-customizer/Cps.cs" Link="Cps.cs" />
+    <Compile Include="../boot-customizer/RadioBackup.cs" Link="RadioBackup.cs" />
+    <Compile Include="../boot-customizer/RadioSettings.cs" Link="RadioSettings.cs" />
+    <Compile Include="../boot-customizer/Tune.cs" Link="Tune.cs" />
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+  </ItemGroup>
+</Project>

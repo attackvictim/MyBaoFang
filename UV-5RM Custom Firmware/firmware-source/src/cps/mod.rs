@@ -350,7 +350,7 @@ fn handle_sat_write(app: &mut App<'_>, wire_addr: u16, data: &[u8]) {
     send_response(frame::CMD_SAT_WRITE, wire_addr, &[]);
 }
 
-const FLASH_CHIP_SIZE: u32 = 0x20_0000;
+const FLASH_CHIP_SIZE: u32 = addr::FLASH_SIZE;
 const FLASH_RAW_CHUNK: u32 = 64;
 
 fn handle_read_flash_raw(app: &mut App<'_>, wire_addr: u16) {

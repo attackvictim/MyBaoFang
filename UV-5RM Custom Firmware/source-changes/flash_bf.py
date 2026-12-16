@@ -2,6 +2,8 @@
 import hashlib, struct, sys, time
 import serial
 
+if len(sys.argv) != 4:
+    raise SystemExit("usage: flash_bf.py FIRMWARE.BF PORT SHA256_PREFIX")
 BF, PORT, EXPECT_SHA = sys.argv[1:4]
 HEADER, FOOTER = 0xAA, 0xEF
 CMD_HANDSHAKE, CMD_UPDATE, CMD_PACKAGES, CMD_END = 0x01, 0x03, 0x04, 0x45
@@ -25,13 +27,23 @@ def pack(cmd, args, data):
     return bytes([HEADER]) + body + bytes([c >> 8, c & 0xFF, FOOTER])
 
 
+EXPECT_SHA = EXPECT_SHA.lower()
+if len(EXPECT_SHA) < 16 or any(c not in "0123456789abcdef" for c in EXPECT_SHA):
+    raise SystemExit("SHA256_PREFIX must contain at least 16 hexadecimal characters")
+
 raw = open(BF, "rb").read()
 sha = hashlib.sha256(raw).hexdigest()
-assert sha.startswith(EXPECT_SHA), f"file hash {sha[:16]} != {EXPECT_SHA}"
+if not sha.startswith(EXPECT_SHA):
+    raise SystemExit(f"file hash {sha[:16]} != {EXPECT_SHA}")
+if len(raw) < 24:
+    raise SystemExit("firmware file is too short")
 count, len_fw, len_data = struct.unpack_from(">BLL", raw, 0)
-assert count == 1 and len_data == 0 and len(raw) == 16 + len_fw and 0 < len_fw <= 0xF000, (count, len_fw, len_data)
+if not (count == 1 and len_data == 0 and len(raw) == 16 + len_fw and 0 < len_fw <= 0xF000):
+    raise SystemExit(f"invalid BF layout: count={count} firmware={len_fw} data={len_data} file={len(raw)}")
 region = raw[16:]
-assert region[3] == 0x20 and region[7] == 0x08, "vector table doesn't look like an application"
+sp, reset = struct.unpack_from("<LL", region, 0)
+if not (0x2000_0000 < sp <= 0x2000_4000 and 0x0800_1001 <= reset < 0x0801_0000 and reset & 1):
+    raise SystemExit(f"invalid vector table: SP={sp:#010x} reset={reset:#010x}")
 pkgs = -(-len_fw // CHUNK)
 print(f"file ok: sha {sha[:16]}, {len_fw} bytes, {pkgs} packages")
 
